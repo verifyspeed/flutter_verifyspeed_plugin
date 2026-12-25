@@ -1,173 +1,193 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_verifyspeed_plugin/flutter_verifyspeed_plugin.dart';
+import 'package:flutter_verifyspeed_plugin/src/errors/errors.dart';
+import 'package:flutter_verifyspeed_plugin/src/messages.g.dart';
+import 'package:flutter_verifyspeed_plugin/src/models/models.dart';
 
-final class VerifySpeedPlugin {
-  VerifySpeedPlugin._();
+/// Verifies phone numbers with VerifySpeed.
+///
+/// Your backend creates each verification with your server key and gives the app
+/// a verification key, and a deep link for the message methods. The app finishes
+/// the verification and gets a token, which your backend exchanges for the
+/// verified phone number. Never put the server key in the app.
+///
+/// Every failed call throws a [VerifySpeedException].
+class VerifySpeedPlugin {
+  VerifySpeedPlugin._(this._api);
 
-  static final instance = VerifySpeedPlugin._();
-  final channel = const MethodChannel('verifyspeed_channel');
+  /// Creates a plugin that talks to [api], for the tests of this package.
+  @visibleForTesting
+  VerifySpeedPlugin.forTesting(VerifySpeedHostApi api) : this._(api);
 
-  String? clientKey;
+  /// The plugin.
+  static final VerifySpeedPlugin instance = VerifySpeedPlugin._(
+    VerifySpeedHostApi(),
+  );
 
-  void setClientKey(String clientKey) => this.clientKey = clientKey;
+  final VerifySpeedHostApi _api;
+  final Map<int, void Function()> _onPending = {};
 
-  Future<String?> initialize() async {
-    if (clientKey == null || clientKey!.isEmpty) {
-      throw const VerifySpeedError(
-        'Client key is empty',
-        VerifySpeedErrorType.clientKeyNotSet,
-      );
-    }
+  int _lastCallId = 0;
 
-    final result = await channel.invokeMethod(
-      'initialize',
-      {'clientKey': clientKey},
-    );
+  // Returns its error, because a thrown one does not cross error zones.
+  Future<PlatformException?>? _attached;
 
-    if (result is Map) {
-      final error = result['error'];
-      final errorType = VerifySpeedErrorType.fromString(
-        result['errorType'] as String?,
-      );
+  /// Loads the verification methods that are available for your client key.
+  Future<List<VerifySpeedMethod>> initialize({required String clientKey}) =>
+      _call(() async {
+        final methods = await _api.initialize(clientKey);
 
-      throw VerifySpeedError(error.toString(), errorType);
-    }
+        return methods
+            .map(
+              (method) => VerifySpeedMethod(
+                methodName: method.methodName,
+                displayName: method.displayName,
+              ),
+            )
+            .toList();
+      });
 
-    return result;
-  }
-
-  Future<void> verifyPhoneNumberWithDeepLink({
+  /// Verifies by message: opens the messenger, where the user sends a prepared
+  /// message. Returns the token for your backend after the user came back.
+  ///
+  /// [deepLink] and [verificationKey] come from your backend.
+  ///
+  /// If the messenger is not installed, this fails with
+  /// [VerifySpeedErrorType.appNotInstalled]. With [redirectToStore], its store
+  /// page is opened too. The user has to start again after installing it.
+  ///
+  /// [onPending] is called when the user is back but the message has not arrived
+  /// yet. It can be called more than once, and a result still follows.
+  ///
+  /// Only one message verification can run at a time. A new one ends the
+  /// previous one with [VerifySpeedErrorType.cancelled].
+  ///
+  /// If the user does not come back from the messenger, there is no result. So
+  /// offer a way to give up, and call [cancel] there.
+  Future<String> verifyWithDeepLink({
     required String deepLink,
     required String verificationKey,
     bool redirectToStore = true,
-    required void Function(String token) onSuccess,
-    required void Function(VerifySpeedError error) onFailure,
+    void Function()? onPending,
   }) async {
-    final result = await channel.invokeMethod(
-      'verifyPhoneNumberWithDeepLink',
-      {
-        'deepLink': deepLink,
-        'verificationKey': verificationKey,
-        'redirectToStore': redirectToStore,
-      },
-    );
+    final callId = ++_lastCallId;
 
-    _checkResult(
-      result: result,
-      onFailure: onFailure,
-      onSuccess: onSuccess,
-    );
-  }
-
-  Future<void> verifyPhoneNumberWithOtp({
-    required String phoneNumber,
-    required String verificationKey,
-  }) async {
-    final result = await channel.invokeMethod(
-      'verifyPhoneNumberWithOtp',
-      {
-        'phoneNumber': phoneNumber,
-        'verificationKey': verificationKey,
-      },
-    );
-
-    if (result is Map) {
-      final data = Map<String, dynamic>.from(result);
-
-      final error = data['error'];
-      final errorType = VerifySpeedErrorType.fromString(
-        data['errorType'] as String?,
-      );
-
-      if (error != null) {
-        throw VerifySpeedError(error.toString(), errorType);
-      }
-
-      return;
+    if (onPending != null) {
+      _onPending[callId] = Zone.current.bindCallbackGuarded(onPending);
     }
-  }
 
-  Future<void> notifyOnResumed() async {
-    final result = await channel.invokeMethod('notifyOnResumed');
-
-    if (result['error'] != null) {
-      throw VerifySpeedError(
-        'Error Message: ${result['error']}',
-        VerifySpeedErrorType.fromString(result['errorType'] as String?),
-      );
-    }
-  }
-
-  Future<void> validateOtp({
-    required String verificationKey,
-    required String otpCode,
-    required void Function(String token) onSuccess,
-    required void Function(VerifySpeedError error) onFailure,
-  }) async {
-    final result = await channel.invokeMethod(
-      'validateOtp',
-      {
-        'verificationKey': verificationKey,
-        'otpCode': otpCode,
-      },
-    );
-
-    _checkResult(
-      result: result,
-      onFailure: onFailure,
-      onSuccess: onSuccess,
-    );
-  }
-
-  Future<void> checkInterruptedSession({
-    required void Function(String token) onSuccess,
-  }) async {
-    final result = await channel.invokeMethod('checkInterruptedSession');
-
-    _checkResult(
-      result: result,
-      onSuccess: onSuccess,
-    );
-  }
-
-  void _checkResult({
-    required dynamic result,
-    void Function(String)? onSuccess,
-    void Function(VerifySpeedError)? onFailure,
-  }) {
     try {
-      if (result is Map) {
-        final token = result['token'];
-        final error = result['error'];
-        final errorType =
-            VerifySpeedErrorType.fromString(result['errorType'] as String?);
-        final verifySpeedError = VerifySpeedError(error.toString(), errorType);
-
-        if (token is String? && token != null && token.isNotEmpty) {
-          onSuccess?.call(token);
-
-          return;
-        } else if (error != null && onFailure != null) {
-          onFailure.call(verifySpeedError);
-
-          return;
-        } else if (error != null && onFailure == null) {
-          throw verifySpeedError;
-        }
-      }
-    } catch (error) {
-      if (onFailure != null) {
-        onFailure.call(
-          VerifySpeedError(
-            error.toString(),
-            VerifySpeedErrorType.unknown,
-          ),
-        );
-
-        return;
-      }
-
-      rethrow;
+      return await _call(
+        () => _api.verifyWithDeepLink(
+          callId,
+          deepLink,
+          verificationKey,
+          redirectToStore,
+        ),
+      );
+    } finally {
+      _onPending.remove(callId);
     }
   }
+
+  /// Checks the code that the user received, and returns the token for your
+  /// backend.
+  ///
+  /// The code is sent to the user when your backend creates the verification.
+  /// Pass [otpCode] as the user typed it.
+  Future<String> validateOtp({
+    required String otpCode,
+    required String verificationKey,
+  }) => _call(() => _api.validateOtp(otpCode, verificationKey));
+
+  /// Continues a message verification that was interrupted, for example because
+  /// the system closed the app while the user was in the messenger.
+  ///
+  /// Call it when your app starts, and after [verifyWithDeepLink] failed with
+  /// `network`, `server`, `rateLimited` or `interrupted`. A verification can be
+  /// continued for 5 minutes after its start.
+  Future<InterruptedSession> checkInterruptedSession() => _call(() async {
+    final session = await _api.checkInterruptedSession();
+
+    switch (session.state) {
+      case SessionState.pending:
+        return const InterruptedSessionPending();
+      case SessionState.notFound:
+        return const InterruptedSessionNotFound();
+      case SessionState.completed:
+        final token = session.token;
+        final verificationKey = session.verificationKey;
+
+        if (token == null || verificationKey == null) {
+          throw const VerifySpeedException(
+            type: VerifySpeedErrorType.unknown,
+            message: 'The result has no token or verification key',
+          );
+        }
+
+        return InterruptedSessionCompleted(
+          token: token,
+          verificationKey: verificationKey,
+        );
+    }
+  });
+
+  /// Stops a message verification, so that it can not be continued later. Its
+  /// [verifyWithDeepLink] call fails with [VerifySpeedErrorType.cancelled].
+  ///
+  /// Pass the [verificationKey] when the user leaves your screen: then a newer
+  /// verification is not stopped by mistake. Without it, any message
+  /// verification is stopped, for example when the user signs out.
+  ///
+  /// Does not stop [validateOtp].
+  Future<void> cancel({String? verificationKey}) =>
+      _call(() => _api.cancel(verificationKey));
+
+  /// Turns the crash reports of the VerifySpeed SDKs on or off. They are on by
+  /// default, and never contain phone numbers, codes, keys or tokens.
+  ///
+  /// To turn them off, call this each time your app starts.
+  Future<void> setCrashReporting(bool enabled) =>
+      _call(() => _api.setCrashReporting(enabled));
+
+  /// The version of the VerifySpeed SDK for this platform. Send it along when
+  /// you ask VerifySpeed for help.
+  Future<String> nativeSdkVersion() => _call(_api.nativeSdkVersion);
+
+  Future<T> _call<T>(Future<T> Function() call) async {
+    try {
+      final attachError = await (_attached ??= _attach());
+
+      if (attachError != null) throw attachError;
+
+      return await call();
+    } on PlatformException catch (error, stackTrace) {
+      Error.throwWithStackTrace(error.toVerifySpeedException(), stackTrace);
+    }
+  }
+
+  Future<PlatformException?> _attach() async {
+    VerifySpeedFlutterApi.setUp(_PendingReceiver(_onPending));
+
+    try {
+      await _api.attach();
+
+      return null;
+    } on PlatformException catch (error) {
+      _attached = null;
+
+      return error;
+    }
+  }
+}
+
+class _PendingReceiver implements VerifySpeedFlutterApi {
+  const _PendingReceiver(this._callbacks);
+
+  final Map<int, void Function()> _callbacks;
+
+  @override
+  Future<void> onPending(int callId) async => _callbacks[callId]?.call();
 }
