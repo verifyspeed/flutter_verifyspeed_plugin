@@ -12,20 +12,34 @@ internal class FakeSdkGateway : SdkGateway {
         val listener: VerifySpeedListener,
     )
 
+    val activities = mutableListOf<Activity>()
+    val crashReporting = mutableListOf<Boolean>()
+    val clientKeys = mutableListOf<String>()
+    val otps = mutableListOf<Pair<String, String>>()
     val starts = mutableListOf<Start>()
     val cancelled = mutableListOf<String?>()
     val searches = mutableListOf<(Result<InterruptedSession>) -> Unit>()
+
+    var methods = Result.success(emptyList<MethodModel>())
+    var otpResult = Result.success("token")
 
     val listener
         get() = starts.last().listener
 
     override val version = "2.0.0"
 
-    override fun setActivity(activity: Activity) = Unit
+    override fun setActivity(activity: Activity) {
+        activities += activity
+    }
 
-    override fun setCrashReporting(enabled: Boolean) = Unit
+    override fun setCrashReporting(enabled: Boolean) {
+        crashReporting += enabled
+    }
 
-    override fun initialize(clientKey: String, done: (Result<List<MethodModel>>) -> Unit) = Unit
+    override fun initialize(clientKey: String, done: (Result<List<MethodModel>>) -> Unit) {
+        clientKeys += clientKey
+        done(methods)
+    }
 
     override fun startDeepLink(
         deepLink: String,
@@ -39,7 +53,10 @@ internal class FakeSdkGateway : SdkGateway {
         otpCode: String,
         verificationKey: String,
         done: (Result<String>) -> Unit,
-    ) = Unit
+    ) {
+        otps += otpCode to verificationKey
+        done(otpResult)
+    }
 
     override fun findInterruptedSession(done: (Result<InterruptedSession>) -> Unit) {
         searches += done
