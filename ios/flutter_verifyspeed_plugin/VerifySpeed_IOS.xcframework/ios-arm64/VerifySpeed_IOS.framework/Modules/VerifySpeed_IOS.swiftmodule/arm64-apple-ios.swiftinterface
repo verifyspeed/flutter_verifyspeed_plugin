@@ -1,0 +1,107 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.4.2 effective-5.10 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+// swift-module-flags: -target arm64-apple-ios15.0 -enable-objc-interop -enable-library-evolution -language-mode 5 -O -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -module-name VerifySpeed_IOS
+// swift-module-flags-ignorable: -no-verify-emitted-module-interface -formal-cxx-interoperability-mode=off -interface-compiler-version 6.4.2
+import Foundation
+import Swift
+import UIKit
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+public enum InterruptedSession : Swift.Equatable, Swift.Sendable, Swift.CustomStringConvertible {
+  case notFound
+  case pending
+  case completed(token: Swift.String, verificationKey: Swift.String)
+  public var description: Swift.String {
+    get
+  }
+  public static func == (a: VerifySpeed_IOS.InterruptedSession, b: VerifySpeed_IOS.InterruptedSession) -> Swift.Bool
+}
+public struct MethodModel : Swift.Codable, Swift.Equatable, Swift.Sendable, Swift.CustomStringConvertible {
+  public let methodName: Swift.String
+  public let displayName: Swift.String
+  public init(methodName: Swift.String, displayName: Swift.String)
+  public var description: Swift.String {
+    get
+  }
+  public static func == (a: VerifySpeed_IOS.MethodModel, b: VerifySpeed_IOS.MethodModel) -> Swift.Bool
+  public func encode(to encoder: any Swift.Encoder) throws
+  public init(from decoder: any Swift.Decoder) throws
+}
+@_hasMissingDesignatedInitializers @available(iOSApplicationExtension, unavailable)
+final public class VerifySpeed {
+  public static let version: Swift.String
+  public static let shared: VerifySpeed_IOS.VerifySpeed
+  @objc deinit
+  public static func setCrashReporting(_ enabled: Swift.Bool)
+  final public func setClientKey(_ clientKey: Swift.String)
+  final public func initialize(completion: @escaping (Swift.Result<[VerifySpeed_IOS.MethodModel], VerifySpeed_IOS.VerifySpeedError>) -> Swift.Void)
+  final public func initialize() async throws -> [VerifySpeed_IOS.MethodModel]
+  final public func verifyPhoneNumberWithDeepLink(deeplink: Swift.String, verificationKey: Swift.String, redirectToStore: Swift.Bool = true, callBackListener: any VerifySpeed_IOS.VerifySpeedListener)
+  final public func notifyOnResumed()
+  final public func cancel(verificationKey: Swift.String)
+  final public func cancel()
+  final public func validateOTP(otpCode: Swift.String, verificationKey: Swift.String, callBackListener: any VerifySpeed_IOS.VerifySpeedListener)
+  final public func validateOTP(otpCode: Swift.String, verificationKey: Swift.String) async throws -> Swift.String
+  final public func checkInterruptedSession(completion: @escaping (Swift.Result<VerifySpeed_IOS.InterruptedSession, VerifySpeed_IOS.VerifySpeedError>) -> Swift.Void)
+  final public func checkInterruptedSession() async throws -> VerifySpeed_IOS.InterruptedSession
+}
+@available(iOSApplicationExtension, unavailable)
+extension VerifySpeed_IOS.VerifySpeed : @unchecked Swift.Sendable {
+}
+public struct VerifySpeedError : Swift.Error, Swift.Equatable, Foundation.LocalizedError, Swift.CustomStringConvertible {
+  public let message: Swift.String
+  public let type: VerifySpeed_IOS.VerifySpeedErrorType
+  public let code: Swift.String?
+  public let httpStatus: Swift.Int?
+  public init(message: Swift.String, type: VerifySpeed_IOS.VerifySpeedErrorType, code: Swift.String? = nil, httpStatus: Swift.Int? = nil)
+  public var errorDescription: Swift.String? {
+    get
+  }
+  public var description: Swift.String {
+    get
+  }
+  public static func == (a: VerifySpeed_IOS.VerifySpeedError, b: VerifySpeed_IOS.VerifySpeedError) -> Swift.Bool
+}
+public enum VerifySpeedErrorType : Swift.String, Swift.CaseIterable, Swift.Sendable, Swift.CustomStringConvertible {
+  case unknown
+  case server
+  case client
+  case appNotInstalled
+  case verificationFailed
+  case clientKeyNotSet
+  case invalidDeepLink
+  case network
+  case insufficientBalance
+  case rateLimited
+  case invalidOtp
+  case verificationNotActive
+  case verificationTimedOut
+  case userCancelled
+  public var name: Swift.String {
+    get
+  }
+  public var description: Swift.String {
+    get
+  }
+  public init?(rawValue: Swift.String)
+  public typealias AllCases = [VerifySpeed_IOS.VerifySpeedErrorType]
+  public typealias RawValue = Swift.String
+  nonisolated public static var allCases: [VerifySpeed_IOS.VerifySpeedErrorType] {
+    get
+  }
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public protocol VerifySpeedListener {
+  @_Concurrency.MainActor func onFail(error: VerifySpeed_IOS.VerifySpeedError)
+  @_Concurrency.MainActor func onSuccess(token: Swift.String)
+  @_Concurrency.MainActor func onPending()
+}
+extension VerifySpeed_IOS.VerifySpeedListener {
+  @_Concurrency.MainActor public func onPending()
+}
+extension VerifySpeed_IOS.VerifySpeedErrorType : Swift.Equatable {}
+extension VerifySpeed_IOS.VerifySpeedErrorType : Swift.Hashable {}
+extension VerifySpeed_IOS.VerifySpeedErrorType : Swift.RawRepresentable {}
