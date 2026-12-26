@@ -5,7 +5,15 @@ import 'package:flutter_verifyspeed_plugin_example/extensions/extensions.dart';
 import 'package:flutter_verifyspeed_plugin_example/verification/views.dart';
 import 'package:flutter_verifyspeed_plugin_example/widgets/widgets.dart';
 
-enum _Step { start, loading, waiting, disconnected, code, verified }
+enum _Step {
+  start,
+  loading,
+  waiting,
+  disconnected,
+  code,
+  notConfirmed,
+  verified,
+}
 
 /// One verification, from the first tap to the verified phone number.
 class VerificationPage extends StatefulWidget {
@@ -34,6 +42,9 @@ class _VerificationPageState extends State<VerificationPage> {
 
   /// Null if no verification is running.
   Verification? _verification;
+
+  /// The plugin gives a token only once, so it is kept for another try.
+  String? _token;
   _Step _step = _Step.start;
   String _verifiedPhoneNumber = '';
   String? _error;
@@ -196,13 +207,14 @@ class _VerificationPageState extends State<VerificationPage> {
   /// Your app sends the token to your server, and gets back who the user is.
   Future<void> _finish(String token) async {
     _verification = null;
+    _token = token;
     _show(_Step.loading);
 
     try {
       _verifiedPhoneNumber = await widget.backend.verifiedPhoneNumber(token);
       _show(_Step.verified);
     } on BackendException catch (error) {
-      _end(error: error.message);
+      _show(_Step.notConfirmed, error: error.message);
     }
   }
 
@@ -229,6 +241,7 @@ class _VerificationPageState extends State<VerificationPage> {
   Widget build(BuildContext context) {
     final error = _error;
     final verification = _verification;
+    final token = _token;
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.method.displayName)),
@@ -270,6 +283,12 @@ class _VerificationPageState extends State<VerificationPage> {
               onSubmitted: () {
                 if (verification != null) _validateCode(verification);
               },
+            ),
+            _Step.notConfirmed => FilledButton(
+              onPressed: () {
+                if (token != null) _finish(token);
+              },
+              child: const Text('Try again'),
             ),
             _Step.verified => VerifiedView(phoneNumber: _verifiedPhoneNumber),
           },

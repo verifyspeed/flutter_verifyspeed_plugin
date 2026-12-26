@@ -357,6 +357,21 @@ void main() {
       });
     }
 
+    test('have a text when the native side sends none', () async {
+      api.error = PlatformException(code: 'Server');
+
+      await expectLater(
+        plugin.cancel(),
+        throwsA(
+          isA<VerifySpeedException>().having(
+            (error) => error.message,
+            'message',
+            'No details',
+          ),
+        ),
+      );
+    });
+
     test('keep the message, code and HTTP status', () async {
       api.error = PlatformException(
         code: 'VerificationTimedOut',

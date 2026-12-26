@@ -51,7 +51,7 @@ try {
 
   await sendToBackend(token);
 } on VerifySpeedException catch (error) {
-  showError(error);
+  if (error.type != .cancelled) showError(error);
 }
 ```
 

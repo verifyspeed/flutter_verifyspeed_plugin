@@ -429,6 +429,47 @@ final class VerificationCoordinatorTests: XCTestCase {
         XCTAssertEqual(first.replies.count, 0)
         XCTAssertEqual(check(owner: otherEngine).message, completed())
     }
+
+    func testAFinalFailureForACheckThatNobodyWaitsForIsKept() {
+        check()
+        coordinator.abandon(owner: engine)
+        sdk.searches.last?(.failure(error(.verificationFailed, code: "A1", status: 400)))
+
+        let kept = check(owner: otherEngine).error
+
+        XCTAssertEqual(kept?.code, "VerificationFailed")
+        XCTAssertEqual(kept?.values, ["code": "A1", "httpStatus": 400])
+    }
+
+    func testACheckThatFailedWithoutEndingTheVerificationIsNotKept() {
+        for type in [VerifySpeedErrorType.network, .server, .unknown] {
+            check()
+            coordinator.abandon(owner: engine)
+            sdk.searches.last?(.failure(error(type)))
+
+            XCTAssertEqual(check(owner: otherEngine).replies.count, 0, type.name)
+        }
+    }
+
+    func testAFailureThatIsKeptWithoutItsKeyIsDroppedByAnyCancel() {
+        check()
+        coordinator.abandon(owner: engine)
+        sdk.searches.last?(.failure(error(.verificationFailed)))
+
+        coordinator.cancel(verificationKey: "key")
+
+        XCTAssertEqual(check(owner: otherEngine).replies.count, 0)
+    }
+
+    func testAnAnswerFromBeforeANewStartIsNotKept() {
+        check()
+        start(key: "new", owner: otherEngine)
+        coordinator.abandon(owner: engine)
+        sdk.searches.last?(.success(.completed(token: "old token", verificationKey: "old")))
+
+        XCTAssertEqual(check(owner: otherEngine).replies.count, 0)
+        XCTAssertEqual(sdk.searches.count, 2)
+    }
 }
 
 extension Result {

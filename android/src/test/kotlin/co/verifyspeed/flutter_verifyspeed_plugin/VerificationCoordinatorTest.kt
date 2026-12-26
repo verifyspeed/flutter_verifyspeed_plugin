@@ -420,9 +420,7 @@ internal class VerificationCoordinatorTest {
         val replies = check(otherEngine)
 
         keepToken()
-        sdk.searches.single()(
-            Result.success(InterruptedSession.Completed("old token", "old")),
-        )
+        sdk.searches.single()(Result.success(InterruptedSession.Completed("old token", "old")))
 
         assertEquals(completed("old token", "old"), replies.single().getOrThrow())
         assertEquals(completed(), check().single().getOrThrow())
@@ -432,9 +430,7 @@ internal class VerificationCoordinatorTest {
     fun `an older token that nobody waits for does not replace a kept one`() {
         check()
         keepToken()
-        sdk.searches.single()(
-            Result.success(InterruptedSession.Completed("old token", "old")),
-        )
+        sdk.searches.single()(Result.success(InterruptedSession.Completed("old token", "old")))
 
         assertEquals(completed(), check().single().getOrThrow())
     }
@@ -448,6 +444,59 @@ internal class VerificationCoordinatorTest {
 
         assertEquals(0, replies.size)
         assertEquals(completed(), check(otherEngine).single().getOrThrow())
+    }
+
+    @Test
+    fun `a final failure for a check that nobody waits for is kept`() {
+        check()
+        coordinator.abandon(engine)
+        sdk.searches.single()(
+            Result.failure(error(VerifySpeedErrorType.VerificationFailed, "A1", 400))
+        )
+
+        val error = assertIs<FlutterError>(check(otherEngine).single().exceptionOrNull())
+
+        assertEquals("VerificationFailed", error.code)
+        assertEquals(mapOf("code" to "A1", "httpStatus" to 400), error.details)
+    }
+
+    @Test
+    fun `a check that failed without ending the verification is not kept`() {
+        listOf(
+                VerifySpeedErrorType.Network,
+                VerifySpeedErrorType.ActivityNotSet,
+                VerifySpeedErrorType.Unknown,
+            )
+            .forEach { type ->
+                sdk.searches.clear()
+                check()
+                coordinator.abandon(engine)
+                sdk.searches.single()(Result.failure(error(type)))
+
+                assertEquals(0, check(otherEngine).size, type.name)
+            }
+    }
+
+    @Test
+    fun `a failure that is kept without its key is dropped by any cancel`() {
+        check()
+        coordinator.abandon(engine)
+        sdk.searches.single()(Result.failure(error(VerifySpeedErrorType.VerificationFailed)))
+
+        coordinator.cancel("key")
+
+        assertEquals(0, check(otherEngine).size)
+    }
+
+    @Test
+    fun `an answer from before a new start is not kept`() {
+        check()
+        start("new", owner = otherEngine)
+        coordinator.abandon(engine)
+        sdk.searches.single()(Result.success(InterruptedSession.Completed("old token", "old")))
+
+        assertEquals(0, check(otherEngine).size)
+        assertEquals(2, sdk.searches.size)
     }
 
     // Store page

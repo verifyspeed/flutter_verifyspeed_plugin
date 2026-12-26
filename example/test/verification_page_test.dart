@@ -235,6 +235,23 @@ void main() {
       expect(find.byType(ErrorText), findsNothing);
     });
 
+    testWidgets('a token is kept until the backend accepts it', (tester) async {
+      await openMessenger(tester);
+      backend.error = const BackendException('No connection');
+      plugin.message.complete('token');
+      await tester.settle();
+
+      expect(find.text('No connection'), findsOneWidget);
+      expect(find.text('Open WhatsApp'), findsNothing);
+
+      backend.error = null;
+      await tester.tapText('Try again');
+
+      expect(backend.tokens, ['token', 'token']);
+      expect(backend.created, hasLength(1));
+      expect(find.text('Verified'), findsOneWidget);
+    });
+
     testWidgets('a refusal of the backend is shown', (tester) async {
       backend.error = const BackendException('No balance');
       await openMessenger(tester);

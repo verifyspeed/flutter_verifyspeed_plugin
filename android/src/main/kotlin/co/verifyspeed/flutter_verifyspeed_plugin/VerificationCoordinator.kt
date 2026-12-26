@@ -35,9 +35,13 @@ internal class VerificationCoordinator(
         }
     }
 
-    private class Check(var owner: Any?, var reply: ((Result<SessionMessage>) -> Unit)?)
+    private class Check(var owner: Any?, var reply: ((Result<SessionMessage>) -> Unit)?) {
+        /** A new verification has started since. */
+        var isOutdated = false
+    }
 
-    private class Kept(val key: String, val result: Result<SessionMessage>, val time: Long)
+    /** The [key] is null if a check failed, because the SDK does not say for which one. */
+    private class Kept(val key: String?, val result: Result<SessionMessage>, val time: Long)
 
     private var run: Run? = null
     private var kept: Kept? = null
@@ -56,6 +60,7 @@ internal class VerificationCoordinator(
 
         run = new
         kept = null
+        checks.forEach { it.isOutdated = true }
 
         // The same key and link is a double tap, and must not stop the verification.
         if (old != null && (old.key != new.key || old.deepLink != new.deepLink)) {
@@ -88,7 +93,7 @@ internal class VerificationCoordinator(
 
         sdk.cancel(key)
 
-        if (key == null || kept?.key == key) kept = null
+        if (key == null || kept?.key == null || kept?.key == key) kept = null
 
         val current = run
 
@@ -153,32 +158,27 @@ internal class VerificationCoordinator(
         }
 
     private fun answer(check: Check, found: Result<InterruptedSession>) {
-        val session = found.getOrNull()
+        val completed = found.getOrNull() as? InterruptedSession.Completed
+        val result =
+            found.fold(
+                onSuccess = { Result.success(messageOf(it)) },
+                onFailure = { Result.failure(it.toFlutterError()) },
+            )
         val reply = check.reply
 
-        if (session is InterruptedSession.Completed) {
-            val result = Result.success(completed(session.token, session.verificationKey))
-
-            if (reply != null) return reply(result)
-
-            // A result that is already kept is from a newer verification.
-            if (kept == null) keep(session.verificationKey, result)
-
-            return
+        if (reply != null) {
+            return reply(if (completed != null) result else takeKept() ?: result)
         }
 
-        if (reply == null) return
+        // A result that is already kept is from a newer verification.
+        if (check.isOutdated || kept != null) return
 
-        reply(
-            takeKept()
-                ?: found.fold(
-                    onSuccess = { Result.success(unfinished(it)) },
-                    onFailure = { Result.failure(it.toFlutterError()) },
-                ),
-        )
+        if (completed != null || found.exceptionOrNull().endsVerification) {
+            keep(completed?.verificationKey, result)
+        }
     }
 
-    private fun keep(key: String, result: Result<SessionMessage>) {
+    private fun keep(key: String?, result: Result<SessionMessage>) {
         kept = Kept(key, result, clock())
     }
 
@@ -193,17 +193,18 @@ internal class VerificationCoordinator(
     private fun completed(token: String, key: String) =
         SessionMessage(SessionState.COMPLETED, token, verificationKey = key)
 
-    private fun unfinished(session: InterruptedSession) =
-        if (session is InterruptedSession.Pending) {
-            SessionMessage(
-                SessionState.PENDING,
-                deepLink = session.deepLink,
-                methodName = session.methodName,
-                verificationKey = session.verificationKey,
-                expiresAtMillis = session.expiresAtMillis,
-            )
-        } else {
-            SessionMessage(SessionState.NOT_FOUND)
+    private fun messageOf(session: InterruptedSession) =
+        when (session) {
+            is InterruptedSession.Completed -> completed(session.token, session.verificationKey)
+            is InterruptedSession.Pending ->
+                SessionMessage(
+                    SessionState.PENDING,
+                    deepLink = session.deepLink,
+                    methodName = session.methodName,
+                    verificationKey = session.verificationKey,
+                    expiresAtMillis = session.expiresAtMillis,
+                )
+            else -> SessionMessage(SessionState.NOT_FOUND)
         }
 
     private fun cancelled() = failure("Cancelled", "The verification was cancelled")
@@ -221,6 +222,14 @@ private val VerifySpeedError.canBeContinued
         type == VerifySpeedErrorType.Network ||
             type == VerifySpeedErrorType.Server ||
             type == VerifySpeedErrorType.RateLimited
+
+/** If a check failed with this, the verification has failed. Otherwise only the check did. */
+private val Throwable?.endsVerification
+    get() =
+        this is VerifySpeedError &&
+            (type == VerifySpeedErrorType.VerificationFailed ||
+                type == VerifySpeedErrorType.VerificationTimedOut ||
+                type == VerifySpeedErrorType.VerificationNotActive)
 
 internal fun Throwable.toFlutterError(): FlutterError =
     when (this) {

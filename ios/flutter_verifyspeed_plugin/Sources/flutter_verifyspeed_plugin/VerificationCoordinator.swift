@@ -49,6 +49,9 @@ final class VerificationCoordinator {
         private weak var owner: AnyObject?
         private let answer: SessionReply
 
+        /// A new verification has started since.
+        var isOutdated = false
+
         init(owner: AnyObject, reply: @escaping SessionReply) {
             self.owner = owner
             self.answer = reply
@@ -62,7 +65,8 @@ final class VerificationCoordinator {
     }
 
     private struct Kept {
-        let key: String
+        /// Nil if a check failed, because the SDK does not say for which verification.
+        let key: String?
         let result: Result<SessionMessage, Error>
         let time: TimeInterval
     }
@@ -126,6 +130,7 @@ final class VerificationCoordinator {
 
         run = new
         kept = nil
+        checks.forEach { $0.isOutdated = true }
 
         // The same key and link is a double tap, and must not stop the verification.
         if let old, old.key != new.key || old.deepLink != new.deepLink {
@@ -163,7 +168,7 @@ final class VerificationCoordinator {
 
         sdk.cancel(verificationKey: key)
 
-        if key == nil || kept?.key == key { kept = nil }
+        if key == nil || kept?.key == nil || kept?.key == key { kept = nil }
 
         guard let current = run, key == nil || current.key == key else { return }
 
@@ -191,25 +196,30 @@ final class VerificationCoordinator {
     }
 
     private func answer(_ check: Check, _ found: Result<InterruptedSession, Error>) {
-        if case .success(.completed(let token, let verificationKey)) = found {
-            let result: Result<SessionMessage, Error> = .success(completed(token, verificationKey))
+        let result: Result<SessionMessage, Error> =
+            found.map(message(of:)).mapError { $0.pigeonError }
+        var key: String?
+        var isFinal = false
 
-            if let reply = check.reply { return reply(result) }
-
-            // A result that is already kept is from a newer verification.
-            if kept == nil { keep(verificationKey, result) }
-
-            return
+        switch found {
+        case .success(.completed(_, let verificationKey)):
+            key = verificationKey
+            isFinal = true
+        case .success:
+            break
+        case .failure(let error):
+            isFinal = (error as? VerifySpeedError)?.endsVerification ?? false
         }
 
-        guard let reply = check.reply else { return }
+        if let reply = check.reply {
+            return reply(key != nil ? result : takeKept() ?? result)
+        }
 
-        if let result = takeKept() { return reply(result) }
-
-        reply(found.map(unfinished).mapError { $0.pigeonError })
+        // A result that is already kept is from a newer verification.
+        if isFinal, !check.isOutdated, kept == nil { keep(key, result) }
     }
 
-    private func keep(_ key: String, _ result: Result<SessionMessage, Error>) {
+    private func keep(_ key: String?, _ result: Result<SessionMessage, Error>) {
         kept = Kept(key: key, result: result, time: clock())
     }
 
@@ -225,19 +235,21 @@ final class VerificationCoordinator {
         SessionMessage(state: .completed, token: token, verificationKey: key)
     }
 
-    private func unfinished(_ session: InterruptedSession) -> SessionMessage {
-        guard case .pending(let deepLink, let verificationKey, let methodName, let expiresAt) = session
-        else {
+    private func message(of session: InterruptedSession) -> SessionMessage {
+        switch session {
+        case .completed(let token, let verificationKey):
+            return completed(token, verificationKey)
+        case .pending(let deepLink, let verificationKey, let methodName, let expiresAt):
+            return SessionMessage(
+                state: .pending,
+                deepLink: deepLink,
+                methodName: methodName,
+                verificationKey: verificationKey,
+                expiresAtMillis: Int64(expiresAt.timeIntervalSince1970 * 1000)
+            )
+        default:
             return SessionMessage(state: .notFound)
         }
-
-        return SessionMessage(
-            state: .pending,
-            deepLink: deepLink,
-            methodName: methodName,
-            verificationKey: verificationKey,
-            expiresAtMillis: Int64(expiresAt.timeIntervalSince1970 * 1000)
-        )
     }
 
     private var cancelled: PigeonError {
@@ -267,6 +279,12 @@ extension Error {
 extension VerifySpeedError {
     fileprivate var canBeContinued: Bool {
         type == .network || type == .server || type == .rateLimited
+    }
+
+    /// If a check failed with this, the verification has failed. Otherwise only the check did.
+    fileprivate var endsVerification: Bool {
+        type == .verificationFailed || type == .verificationTimedOut
+            || type == .verificationNotActive
     }
 }
 

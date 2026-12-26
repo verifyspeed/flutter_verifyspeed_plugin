@@ -32,7 +32,7 @@ class VerifySpeedPlugin {
   int _lastCallId = 0;
 
   // Returns its error, because a thrown one does not cross error zones.
-  Future<PlatformException?>? _attached;
+  Future<Object?>? _attached;
 
   /// Loads the verification methods that are available for your client key.
   Future<List<VerifySpeedMethod>> initialize({required String clientKey}) =>
@@ -167,7 +167,8 @@ class VerifySpeedPlugin {
   /// Turns the crash reports of the VerifySpeed SDKs on or off. They are on by
   /// default, and never contain phone numbers, codes, keys or tokens.
   ///
-  /// To turn them off, call this each time your app starts.
+  /// To turn them off, call this each time your app starts. Before `runApp`, call
+  /// `WidgetsFlutterBinding.ensureInitialized()` first.
   Future<void> setCrashReporting(bool enabled) =>
       _call(() => _api.setCrashReporting(enabled));
 
@@ -177,9 +178,15 @@ class VerifySpeedPlugin {
 
   Future<T> _call<T>(Future<T> Function() call) async {
     try {
-      final attachError = await (_attached ??= _attach());
+      final attached = _attached ??= _attach();
+      final attachError = await attached;
 
-      if (attachError != null) throw attachError;
+      if (attachError != null) {
+        // The next call tries again, unless another call already did.
+        if (identical(_attached, attached)) _attached = null;
+
+        throw attachError;
+      }
 
       return await call();
     } on PlatformException catch (error, stackTrace) {
@@ -187,16 +194,13 @@ class VerifySpeedPlugin {
     }
   }
 
-  Future<PlatformException?> _attach() async {
-    VerifySpeedFlutterApi.setUp(_PendingReceiver(_onPending));
-
+  Future<Object?> _attach() async {
     try {
+      VerifySpeedFlutterApi.setUp(_PendingReceiver(_onPending));
       await _api.attach();
 
       return null;
-    } on PlatformException catch (error) {
-      _attached = null;
-
+    } on Object catch (error) {
       return error;
     }
   }

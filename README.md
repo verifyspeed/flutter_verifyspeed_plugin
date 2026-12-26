@@ -68,12 +68,13 @@ Future<void> verifyByMessage(String deepLink, String verificationKey) async {
 
     await sendToBackend(token);
   } on VerifySpeedException catch (error) {
-    showError(error);
+    // Your app cancelled it or started another one: nothing to show.
+    if (error.type != .cancelled) showError(error);
   }
 }
 ```
 
-This opens the messenger with a prepared message. The user sends it and comes back to your app, and then you get the token.
+This opens the messenger with a prepared message. The user sends it and comes back to your app, and then you get the token. You get it only once, so keep it until your backend has accepted it, for example if the connection is lost.
 
 - **The user has 5 minutes** to send the message and to come back to your app. After that there is no token, even if the message arrived.
 - **`onPending`** is called when the user is back but the message has not arrived yet. A result still follows.
@@ -89,7 +90,7 @@ There is no result while the user stays in the messenger. So offer a way to canc
 await VerifySpeedPlugin.instance.cancel(verificationKey: verificationKey);
 ```
 
-The running `verifyWithDeepLink` call then fails with `cancelled`, which you can ignore.
+The running `verifyWithDeepLink` call then fails with `cancelled`.
 
 ### If the app was closed
 
@@ -176,7 +177,12 @@ If a VerifySpeed SDK itself fails unexpectedly, it sends a short report to Verif
 The reports are on by default. To turn them off, call this each time your app starts:
 
 ```dart
-await VerifySpeedPlugin.instance.setCrashReporting(false);
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await VerifySpeedPlugin.instance.setCrashReporting(false);
+
+  runApp(const MyApp());
+}
 ```
 
 ## Example
