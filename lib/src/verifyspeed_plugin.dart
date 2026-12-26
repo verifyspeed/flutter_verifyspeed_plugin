@@ -108,6 +108,10 @@ class VerifySpeedPlugin {
   /// Call it when your app starts, and after [verifyWithDeepLink] failed with
   /// `network`, `server`, `rateLimited` or `interrupted`. A verification can be
   /// continued for 5 minutes after its start.
+  ///
+  /// Call it only while your app is on the screen. In the background the system
+  /// can block the connection, and then it fails with `network`. This can also
+  /// happen just when the user comes back, so call it again after such a failure.
   Future<InterruptedSession> checkInterruptedSession() => _call(() async {
     final session = await _api.checkInterruptedSession();
 
