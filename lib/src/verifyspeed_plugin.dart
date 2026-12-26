@@ -64,6 +64,16 @@ class VerifySpeedPlugin {
   /// Only one message verification can run at a time. A new one ends the
   /// previous one with [VerifySpeedErrorType.cancelled].
   ///
+  /// Call it again with the same [deepLink] and [verificationKey] to open the
+  /// messenger again, for example if the user closed it too early. This does not
+  /// give more time: 5 minutes after the first start, it fails with
+  /// [VerifySpeedErrorType.verificationTimedOut] and opens nothing. If the
+  /// messenger can not be opened again, [checkInterruptedSession] can still
+  /// continue the verification.
+  ///
+  /// The user must send the message and also come back to your app within these
+  /// 5 minutes. After them there is no token, even if the message arrived.
+  ///
   /// If the user does not come back from the messenger, there is no result. So
   /// offer a way to give up, and call [cancel] there.
   Future<String> verifyWithDeepLink({
@@ -109,33 +119,38 @@ class VerifySpeedPlugin {
   /// `network`, `server`, `rateLimited` or `interrupted`. A verification can be
   /// continued for 5 minutes after its start.
   ///
+  /// After you got the token, the next call gives [InterruptedSessionNotFound].
+  /// Calls that run at the same time can give the same token more than once.
+  ///
   /// Call it only while your app is on the screen. In the background the system
   /// can block the connection, and then it fails with `network`. This can also
   /// happen just when the user comes back, so call it again after such a failure.
   Future<InterruptedSession> checkInterruptedSession() => _call(() async {
     final session = await _api.checkInterruptedSession();
 
-    switch (session.state) {
-      case SessionState.pending:
-        return const InterruptedSessionPending();
-      case SessionState.notFound:
-        return const InterruptedSessionNotFound();
-      case SessionState.completed:
-        final token = session.token;
-        final verificationKey = session.verificationKey;
+    final token = session.token;
+    final verificationKey = session.verificationKey;
+    final expiresAt = session.expiresAtMillis;
 
-        if (token == null || verificationKey == null) {
-          throw const VerifySpeedException(
-            type: VerifySpeedErrorType.unknown,
-            message: 'The result has no token or verification key',
-          );
-        }
-
-        return InterruptedSessionCompleted(
+    return switch (session.state) {
+      SessionState.notFound => const InterruptedSessionNotFound(),
+      SessionState.pending when verificationKey != null && expiresAt != null =>
+        InterruptedSessionPending(
+          deepLink: session.deepLink,
+          methodName: session.methodName,
+          verificationKey: verificationKey,
+          expiresAt: DateTime.fromMillisecondsSinceEpoch(expiresAt),
+        ),
+      SessionState.completed when token != null && verificationKey != null =>
+        InterruptedSessionCompleted(
           token: token,
           verificationKey: verificationKey,
-        );
-    }
+        ),
+      _ => throw const VerifySpeedException(
+        type: VerifySpeedErrorType.unknown,
+        message: 'The result is not complete',
+      ),
+    };
   });
 
   /// Stops a message verification, so that it can not be continued later. Its

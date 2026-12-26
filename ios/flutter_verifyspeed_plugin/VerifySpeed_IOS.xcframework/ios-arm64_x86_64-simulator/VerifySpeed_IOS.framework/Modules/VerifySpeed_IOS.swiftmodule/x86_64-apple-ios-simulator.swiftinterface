@@ -8,11 +8,14 @@ import UIKit
 import _Concurrency
 import _StringProcessing
 import _SwiftConcurrencyShims
-public enum InterruptedSession : Swift.Equatable, Swift.Sendable, Swift.CustomStringConvertible {
+public enum InterruptedSession : Swift.Equatable, Swift.Sendable, Swift.CustomStringConvertible, Swift.CustomReflectable {
   case notFound
-  case pending
+  case pending(deepLink: Swift.String?, verificationKey: Swift.String, methodName: Swift.String?, expiresAt: Foundation.Date)
   case completed(token: Swift.String, verificationKey: Swift.String)
   public var description: Swift.String {
+    get
+  }
+  public var customMirror: Swift.Mirror {
     get
   }
   public static func == (a: VerifySpeed_IOS.InterruptedSession, b: VerifySpeed_IOS.InterruptedSession) -> Swift.Bool

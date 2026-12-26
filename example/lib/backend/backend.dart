@@ -114,12 +114,19 @@ class Backend {
 }
 
 class Verification {
-  const Verification({required this.verificationKey, this.deepLink});
+  const Verification({
+    required this.verificationKey,
+    this.deepLink,
+    this.expiresAt,
+  });
 
   final String verificationKey;
 
   /// Only for the message methods.
   final String? deepLink;
+
+  /// Only known for a verification from before a restart.
+  final DateTime? expiresAt;
 }
 
 class BackendException implements Exception {

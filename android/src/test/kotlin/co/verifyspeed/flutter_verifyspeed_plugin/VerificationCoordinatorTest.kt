@@ -65,7 +65,7 @@ internal class VerificationCoordinatorTest {
         VerifySpeedError("text", type, code, status)
 
     private fun completed(token: String = "token", key: String = "key") =
-        SessionMessage(SessionState.COMPLETED, token, key)
+        SessionMessage(SessionState.COMPLETED, token, verificationKey = key)
 
     private val notFound = SessionMessage(SessionState.NOT_FOUND)
 
@@ -368,7 +368,20 @@ internal class VerificationCoordinatorTest {
         val answers =
             mapOf(
                 InterruptedSession.Completed("token", "key") to completed(),
-                InterruptedSession.Pending to SessionMessage(SessionState.PENDING),
+                InterruptedSession.Pending("link", "key", "method", 1000) to
+                    SessionMessage(
+                        SessionState.PENDING,
+                        deepLink = "link",
+                        methodName = "method",
+                        verificationKey = "key",
+                        expiresAtMillis = 1000,
+                    ),
+                InterruptedSession.Pending(null, "key", null, 1000) to
+                    SessionMessage(
+                        SessionState.PENDING,
+                        verificationKey = "key",
+                        expiresAtMillis = 1000,
+                    ),
                 InterruptedSession.NotFound to notFound,
             )
 

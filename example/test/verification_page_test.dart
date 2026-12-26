@@ -70,6 +70,50 @@ void main() {
       expect(find.text('Waiting for your message'), findsOneWidget);
     });
 
+    testWidgets('the messenger can be opened again while waiting', (
+      tester,
+    ) async {
+      await openMessenger(tester);
+      plugin.onPending?.call();
+      await tester.settle();
+      await tester.tapText('Open WhatsApp again');
+
+      expect(plugin.links, ['whatsapp://send', 'whatsapp://send']);
+      expect(backend.created, hasLength(1));
+      expect(plugin.cancelled, isEmpty);
+      expect(find.text('Send the message, then come back'), findsOneWidget);
+
+      plugin.message.complete('token');
+      await tester.settle();
+
+      expect(backend.tokens, ['token']);
+      expect(find.text('+9647700000000'), findsOneWidget);
+    });
+
+    testWidgets('opening again after the time is over is explained', (
+      tester,
+    ) async {
+      await openMessenger(tester);
+      await tester.tapText('Open WhatsApp again');
+      plugin.failMessage(VerifySpeedErrorType.verificationTimedOut);
+      await tester.settle();
+
+      expect(find.textContaining('expired'), findsOneWidget);
+      expect(find.text('Open WhatsApp'), findsOneWidget);
+    });
+
+    testWidgets('opening again ends the checks', (tester) async {
+      plugin.sessions = List.filled(9, pendingSession);
+      await openMessenger(tester);
+      plugin.failMessage(VerifySpeedErrorType.interrupted);
+      await tester.settle();
+      await tester.tapText('Open WhatsApp again');
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(plugin.checkCount, 1);
+      expect(plugin.links, hasLength(2));
+    });
+
     testWidgets('the cancel button stops this verification without an error', (
       tester,
     ) async {
@@ -132,9 +176,12 @@ void main() {
     });
 
     testWidgets('an interrupted verification is continued', (tester) async {
-      plugin.sessions = const [
-        InterruptedSessionPending(),
-        InterruptedSessionCompleted(token: 'token', verificationKey: 'key'),
+      plugin.sessions = [
+        pendingSession,
+        const InterruptedSessionCompleted(
+          token: 'token',
+          verificationKey: 'key',
+        ),
       ];
       await openMessenger(tester);
       plugin.failMessage(VerifySpeedErrorType.interrupted);
@@ -177,7 +224,7 @@ void main() {
     });
 
     testWidgets('cancel also stops the checks', (tester) async {
-      plugin.sessions = List.filled(9, const InterruptedSessionPending());
+      plugin.sessions = List.filled(9, pendingSession);
       await openMessenger(tester);
       plugin.failMessage(VerifySpeedErrorType.interrupted);
       await tester.settle();

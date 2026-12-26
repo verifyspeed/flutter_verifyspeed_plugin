@@ -252,22 +252,31 @@ data class MethodMessage (
 data class SessionMessage (
   val state: SessionState,
   val token: String? = null,
-  val verificationKey: String? = null
+  val deepLink: String? = null,
+  val methodName: String? = null,
+  val verificationKey: String? = null,
+  val expiresAtMillis: Long? = null
 )
  {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): SessionMessage {
       val state = pigeonVar_list[0] as SessionState
       val token = pigeonVar_list[1] as String?
-      val verificationKey = pigeonVar_list[2] as String?
-      return SessionMessage(state, token, verificationKey)
+      val deepLink = pigeonVar_list[2] as String?
+      val methodName = pigeonVar_list[3] as String?
+      val verificationKey = pigeonVar_list[4] as String?
+      val expiresAtMillis = pigeonVar_list[5] as Long?
+      return SessionMessage(state, token, deepLink, methodName, verificationKey, expiresAtMillis)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       state,
       token,
+      deepLink,
+      methodName,
       verificationKey,
+      expiresAtMillis,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -278,18 +287,21 @@ data class SessionMessage (
       return true
     }
     val other = other as SessionMessage
-    return MessagesPigeonUtils.deepEquals(this.state, other.state) && MessagesPigeonUtils.deepEquals(this.token, other.token) && MessagesPigeonUtils.deepEquals(this.verificationKey, other.verificationKey)
+    return MessagesPigeonUtils.deepEquals(this.state, other.state) && MessagesPigeonUtils.deepEquals(this.token, other.token) && MessagesPigeonUtils.deepEquals(this.deepLink, other.deepLink) && MessagesPigeonUtils.deepEquals(this.methodName, other.methodName) && MessagesPigeonUtils.deepEquals(this.verificationKey, other.verificationKey) && MessagesPigeonUtils.deepEquals(this.expiresAtMillis, other.expiresAtMillis)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + MessagesPigeonUtils.deepHash(this.state)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.token)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.deepLink)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.methodName)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.verificationKey)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.expiresAtMillis)
     return result
   }
   override fun toString(): String {
-    return "SessionMessage(state=$state, token=$token, verificationKey=$verificationKey)"
+    return "SessionMessage(state=$state, token=$token, deepLink=$deepLink, methodName=$methodName, verificationKey=$verificationKey, expiresAtMillis=$expiresAtMillis)"
   }
 }
 private open class MessagesPigeonCodec : StandardMessageCodec() {

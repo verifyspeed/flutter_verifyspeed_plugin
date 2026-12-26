@@ -6,8 +6,8 @@ import 'package:flutter/foundation.dart';
 /// switch (await VerifySpeedPlugin.instance.checkInterruptedSession()) {
 ///   case InterruptedSessionCompleted(:final token):
 ///     // Send the token to your backend.
-///   case InterruptedSessionPending():
-///     // Ask again in a few seconds.
+///   case InterruptedSessionPending(:final deepLink, :final verificationKey):
+///     // Ask again in a few seconds, and offer to open the messenger again.
 ///   case InterruptedSessionNotFound():
 ///     // There is nothing to continue.
 /// }
@@ -47,16 +47,51 @@ final class InterruptedSessionCompleted extends InterruptedSession {
 }
 
 /// The user can still finish the verification. Ask again in a few seconds.
+///
+/// The user may have left the messenger before sending the message. So you can
+/// offer a button that opens it again: call `VerifySpeedPlugin.verifyWithDeepLink`
+/// with [deepLink] and [verificationKey]. It continues the same verification in
+/// the time that is left, and returns its token.
 final class InterruptedSessionPending extends InterruptedSession {
   /// Creates the result of a verification that is not finished yet.
-  const InterruptedSessionPending() : super._();
+  const InterruptedSessionPending({
+    required this.deepLink,
+    required this.methodName,
+    required this.verificationKey,
+    required this.expiresAt,
+  }) : super._();
+
+  /// The link that opens the messenger.
+  ///
+  /// Null if it is not known: then let the user start a new verification.
+  final String? deepLink;
+
+  /// The method of the verification, like `VerifySpeedMethod.methodName`, for
+  /// the text or the icon of your button. Null if it is not known.
+  final String? methodName;
+
+  /// The key of the verification that can be continued. Compare it with the
+  /// verification that your app started for this user.
+  final String verificationKey;
+
+  /// When the time for this verification is over, in local time. Opening the
+  /// messenger again does not change it. Use it to show the time that is left.
+  /// It can pass while you show it.
+  final DateTime expiresAt;
 
   @override
-  bool operator ==(Object other) => other is InterruptedSessionPending;
+  bool operator ==(Object other) =>
+      other is InterruptedSessionPending &&
+      other.deepLink == deepLink &&
+      other.methodName == methodName &&
+      other.verificationKey == verificationKey &&
+      other.expiresAt == expiresAt;
 
   @override
-  int get hashCode => (InterruptedSessionPending).hashCode;
+  int get hashCode =>
+      Object.hash(deepLink, methodName, verificationKey, expiresAt);
 
+  /// Does not contain the link or the key, so that it is safe to log.
   @override
   String toString() => 'InterruptedSessionPending';
 }

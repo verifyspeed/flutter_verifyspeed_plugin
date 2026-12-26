@@ -238,44 +238,59 @@ struct MethodMessage: Hashable, CustomStringConvertible {
 struct SessionMessage: Hashable, CustomStringConvertible {
   var state: SessionState
   var token: String? = nil
+  var deepLink: String? = nil
+  var methodName: String? = nil
   var verificationKey: String? = nil
+  var expiresAtMillis: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
   static func fromList(_ pigeonVar_list: [Any?]) -> SessionMessage? {
     let state = pigeonVar_list[0] as! SessionState
     let token: String? = nilOrValue(pigeonVar_list[1])
-    let verificationKey: String? = nilOrValue(pigeonVar_list[2])
+    let deepLink: String? = nilOrValue(pigeonVar_list[2])
+    let methodName: String? = nilOrValue(pigeonVar_list[3])
+    let verificationKey: String? = nilOrValue(pigeonVar_list[4])
+    let expiresAtMillis: Int64? = nilOrValue(pigeonVar_list[5])
 
     return SessionMessage(
       state: state,
       token: token,
-      verificationKey: verificationKey
+      deepLink: deepLink,
+      methodName: methodName,
+      verificationKey: verificationKey,
+      expiresAtMillis: expiresAtMillis
     )
   }
   func toList() -> [Any?] {
     return [
       state,
       token,
+      deepLink,
+      methodName,
       verificationKey,
+      expiresAtMillis,
     ]
   }
   static func == (lhs: SessionMessage, rhs: SessionMessage) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.state, rhs.state) && MessagesPigeonInternal.deepEquals(lhs.token, rhs.token) && MessagesPigeonInternal.deepEquals(lhs.verificationKey, rhs.verificationKey)
+    return MessagesPigeonInternal.deepEquals(lhs.state, rhs.state) && MessagesPigeonInternal.deepEquals(lhs.token, rhs.token) && MessagesPigeonInternal.deepEquals(lhs.deepLink, rhs.deepLink) && MessagesPigeonInternal.deepEquals(lhs.methodName, rhs.methodName) && MessagesPigeonInternal.deepEquals(lhs.verificationKey, rhs.verificationKey) && MessagesPigeonInternal.deepEquals(lhs.expiresAtMillis, rhs.expiresAtMillis)
   }
 
   func hash(into hasher: inout Hasher) {
     hasher.combine("SessionMessage")
     MessagesPigeonInternal.deepHash(value: state, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: token, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: deepLink, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: methodName, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: verificationKey, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: expiresAtMillis, hasher: &hasher)
   }
 
   public var description: String {
-    return "SessionMessage(state: \(String(describing: state)), token: \(String(describing: token)), verificationKey: \(String(describing: verificationKey)))"
+    return "SessionMessage(state: \(String(describing: state)), token: \(String(describing: token)), deepLink: \(String(describing: deepLink)), methodName: \(String(describing: methodName)), verificationKey: \(String(describing: verificationKey)), expiresAtMillis: \(String(describing: expiresAtMillis)))"
   }
 }
 

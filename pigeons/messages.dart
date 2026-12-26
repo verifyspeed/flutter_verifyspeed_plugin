@@ -26,11 +26,21 @@ class MethodMessage {
 enum SessionState { completed, pending, notFound }
 
 class SessionMessage {
-  SessionMessage({required this.state, this.token, this.verificationKey});
+  SessionMessage({
+    required this.state,
+    this.token,
+    this.deepLink,
+    this.methodName,
+    this.verificationKey,
+    this.expiresAtMillis,
+  });
 
   final SessionState state;
   final String? token;
+  final String? deepLink;
+  final String? methodName;
   final String? verificationKey;
+  final int? expiresAtMillis;
 }
 
 @HostApi()

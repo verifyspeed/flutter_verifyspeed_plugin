@@ -215,12 +215,55 @@ void main() {
     });
 
     test('pending', () async {
-      api.session = SessionMessage(state: SessionState.pending);
+      api.session = SessionMessage(
+        state: SessionState.pending,
+        deepLink: 'link',
+        methodName: 'method',
+        verificationKey: 'key',
+        expiresAtMillis: 1000,
+      );
 
       expect(
         await plugin.checkInterruptedSession(),
-        const InterruptedSessionPending(),
+        InterruptedSessionPending(
+          deepLink: 'link',
+          methodName: 'method',
+          verificationKey: 'key',
+          expiresAt: DateTime.fromMillisecondsSinceEpoch(1000),
+        ),
       );
+    });
+
+    test('pending without a link', () async {
+      api.session = SessionMessage(
+        state: SessionState.pending,
+        verificationKey: 'key',
+        expiresAtMillis: 1000,
+      );
+
+      expect(
+        await plugin.checkInterruptedSession(),
+        InterruptedSessionPending(
+          deepLink: null,
+          methodName: null,
+          verificationKey: 'key',
+          expiresAt: DateTime.fromMillisecondsSinceEpoch(1000),
+        ),
+      );
+    });
+
+    test('pending without a key or an end is an error', () async {
+      for (final session in [
+        SessionMessage(state: SessionState.pending, expiresAtMillis: 1000),
+        SessionMessage(state: SessionState.pending, verificationKey: 'key'),
+      ]) {
+        api.session = session;
+
+        await expectLater(
+          plugin.checkInterruptedSession(),
+          throwsType(VerifySpeedErrorType.unknown),
+        );
+      }
     });
 
     test('not found', () async {

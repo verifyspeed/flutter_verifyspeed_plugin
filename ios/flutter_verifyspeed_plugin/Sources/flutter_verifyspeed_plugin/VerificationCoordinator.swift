@@ -206,11 +206,7 @@ final class VerificationCoordinator {
 
         if let result = takeKept() { return reply(result) }
 
-        reply(
-            found
-                .map { SessionMessage(state: $0 == .pending ? .pending : .notFound) }
-                .mapError { $0.pigeonError }
-        )
+        reply(found.map(unfinished).mapError { $0.pigeonError })
     }
 
     private func keep(_ key: String, _ result: Result<SessionMessage, Error>) {
@@ -227,6 +223,21 @@ final class VerificationCoordinator {
 
     private func completed(_ token: String, _ key: String) -> SessionMessage {
         SessionMessage(state: .completed, token: token, verificationKey: key)
+    }
+
+    private func unfinished(_ session: InterruptedSession) -> SessionMessage {
+        guard case .pending(let deepLink, let verificationKey, let methodName, let expiresAt) = session
+        else {
+            return SessionMessage(state: .notFound)
+        }
+
+        return SessionMessage(
+            state: .pending,
+            deepLink: deepLink,
+            methodName: methodName,
+            verificationKey: verificationKey,
+            expiresAtMillis: Int64(expiresAt.timeIntervalSince1970 * 1000)
+        )
     }
 
     private var cancelled: PigeonError {

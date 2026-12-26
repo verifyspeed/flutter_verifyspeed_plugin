@@ -2,6 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_verifyspeed_plugin/flutter_verifyspeed_plugin.dart';
 
+final pendingSession = InterruptedSessionPending(
+  verificationKey: 'key',
+  deepLink: 'whatsapp://again',
+  methodName: 'whatsapp-message',
+  expiresAt: DateTime(2100),
+);
+
 class FakeVerifySpeedPlugin implements VerifySpeedPlugin {
   final List<String> clientKeys = [];
   final List<String> codes = [];
@@ -51,7 +58,13 @@ class FakeVerifySpeedPlugin implements VerifySpeedPlugin {
     bool redirectToStore = true,
     void Function()? onPending,
   }) {
+    // Like the real plugin: only one verification can run.
+    if (links.isNotEmpty && !message.isCompleted) {
+      failMessage(VerifySpeedErrorType.cancelled);
+    }
+
     links.add(deepLink);
+
     message = Completer();
     this.onPending = onPending;
 

@@ -13,12 +13,16 @@ class VerificationPage extends StatefulWidget {
     required this.method,
     required this.plugin,
     required this.backend,
+    this.interrupted,
     super.key,
   });
 
   final VerifySpeedMethod method;
   final VerifySpeedPlugin plugin;
   final Backend backend;
+
+  /// A message verification from before a restart, to open it again.
+  final Verification? interrupted;
 
   @override
   State<VerificationPage> createState() => _VerificationPageState();
@@ -36,6 +40,15 @@ class _VerificationPageState extends State<VerificationPage> {
   bool _isPending = false;
 
   bool get _needsPhoneNumber => widget.method.methodName.endsWith('otp');
+
+  @override
+  void initState() {
+    super.initState();
+
+    final interrupted = widget.interrupted;
+
+    if (interrupted != null) _openMessenger(interrupted);
+  }
 
   @override
   void dispose() {
@@ -70,25 +83,32 @@ class _VerificationPageState extends State<VerificationPage> {
 
       if (!mounted) return;
 
-      _verification = verification;
-
-      final deepLink = verification.deepLink;
-
-      if (deepLink == null) {
+      if (verification.deepLink == null) {
+        _verification = verification;
         _code.clear();
         _show(_Step.code);
       } else {
-        await _verifyByMessage(verification, deepLink);
+        await _openMessenger(verification);
       }
     } on BackendException catch (error) {
       _end(error: error.message);
     }
   }
 
-  Future<void> _verifyByMessage(
-    Verification verification,
-    String deepLink,
-  ) async {
+  /// Also opens the same verification again. Then the earlier call ends with
+  /// `cancelled`, which is ignored because its verification is not current.
+  Future<void> _openMessenger(Verification opened) async {
+    final deepLink = opened.deepLink;
+
+    if (deepLink == null) return;
+
+    final verification = Verification(
+      deepLink: deepLink,
+      verificationKey: opened.verificationKey,
+      expiresAt: opened.expiresAt,
+    );
+
+    _verification = verification;
     _show(_Step.waiting);
 
     try {
@@ -134,7 +154,7 @@ class _VerificationPageState extends State<VerificationPage> {
     try {
       final session = await widget.plugin.continueVerification(
         isActive: () => _isRunning(verification),
-        onPending: () => _show(_Step.waiting, isPending: true),
+        onPending: (_) => _show(_Step.waiting, isPending: true),
       );
 
       if (!_isRunning(verification)) return;
@@ -230,7 +250,12 @@ class _VerificationPageState extends State<VerificationPage> {
             ),
             _Step.waiting => WaitingView(
               isPending: _isPending,
+              expiresAt: verification?.expiresAt,
               onCancel: _cancel,
+              messenger: widget.method.displayName,
+              onOpenAgain: () {
+                if (verification != null) _openMessenger(verification);
+              },
             ),
             _Step.disconnected => DisconnectedView(
               onCancel: _cancel,

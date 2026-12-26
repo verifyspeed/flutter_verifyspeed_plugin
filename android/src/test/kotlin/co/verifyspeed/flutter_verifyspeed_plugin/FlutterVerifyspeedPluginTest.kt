@@ -205,7 +205,7 @@ internal class FlutterVerifyspeedPluginTest {
 
         assertTrue(replies.isEmpty())
         assertEquals(
-            SessionMessage(SessionState.COMPLETED, "token", "key"),
+            SessionMessage(SessionState.COMPLETED, "token", verificationKey = "key"),
             Screen().check().single().getOrThrow(),
         )
     }
@@ -233,9 +233,12 @@ internal class FlutterVerifyspeedPluginTest {
     fun `an interrupted session is passed on`() {
         val replies = screen.check()
 
-        sdk.searches.single()(Result.success(InterruptedSession.Pending))
+        sdk.searches.single()(Result.success(InterruptedSession.Pending(null, "key", null, 1000)))
 
-        assertEquals(SessionMessage(SessionState.PENDING), replies.single().getOrThrow())
+        assertEquals(
+            SessionMessage(SessionState.PENDING, verificationKey = "key", expiresAtMillis = 1000),
+            replies.single().getOrThrow(),
+        )
     }
 
     @Test

@@ -172,15 +172,7 @@ internal class VerificationCoordinator(
         reply(
             takeKept()
                 ?: found.fold(
-                    onSuccess = {
-                        val isPending = it is InterruptedSession.Pending
-
-                        Result.success(
-                            SessionMessage(
-                                if (isPending) SessionState.PENDING else SessionState.NOT_FOUND,
-                            ),
-                        )
-                    },
+                    onSuccess = { Result.success(unfinished(it)) },
                     onFailure = { Result.failure(it.toFlutterError()) },
                 ),
         )
@@ -199,7 +191,20 @@ internal class VerificationCoordinator(
     }
 
     private fun completed(token: String, key: String) =
-        SessionMessage(SessionState.COMPLETED, token, key)
+        SessionMessage(SessionState.COMPLETED, token, verificationKey = key)
+
+    private fun unfinished(session: InterruptedSession) =
+        if (session is InterruptedSession.Pending) {
+            SessionMessage(
+                SessionState.PENDING,
+                deepLink = session.deepLink,
+                methodName = session.methodName,
+                verificationKey = session.verificationKey,
+                expiresAtMillis = session.expiresAtMillis,
+            )
+        } else {
+            SessionMessage(SessionState.NOT_FOUND)
+        }
 
     private fun cancelled() = failure("Cancelled", "The verification was cancelled")
 

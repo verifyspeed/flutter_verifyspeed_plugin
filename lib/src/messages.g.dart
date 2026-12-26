@@ -169,20 +169,32 @@ class SessionMessage {
   SessionMessage({
     required this.state,
     this.token,
+    this.deepLink,
+    this.methodName,
     this.verificationKey,
+    this.expiresAtMillis,
   });
 
   SessionState state;
 
   String? token;
 
+  String? deepLink;
+
+  String? methodName;
+
   String? verificationKey;
+
+  int? expiresAtMillis;
 
   List<Object?> _toList() {
     return <Object?>[
       state,
       token,
+      deepLink,
+      methodName,
       verificationKey,
+      expiresAtMillis,
     ];
   }
 
@@ -195,7 +207,10 @@ class SessionMessage {
     return SessionMessage(
       state: result[0]! as SessionState,
       token: result[1] as String?,
-      verificationKey: result[2] as String?,
+      deepLink: result[2] as String?,
+      methodName: result[3] as String?,
+      verificationKey: result[4] as String?,
+      expiresAtMillis: result[5] as int?,
     );
   }
 
@@ -210,7 +225,10 @@ class SessionMessage {
     }
     return _deepEquals(state, other.state) &&
         _deepEquals(token, other.token) &&
-        _deepEquals(verificationKey, other.verificationKey);
+        _deepEquals(deepLink, other.deepLink) &&
+        _deepEquals(methodName, other.methodName) &&
+        _deepEquals(verificationKey, other.verificationKey) &&
+        _deepEquals(expiresAtMillis, other.expiresAtMillis);
   }
 
   @override
@@ -219,7 +237,7 @@ class SessionMessage {
 
   @override
   String toString() {
-    return 'SessionMessage(state: $state, token: $token, verificationKey: $verificationKey)';
+    return 'SessionMessage(state: $state, token: $token, deepLink: $deepLink, methodName: $methodName, verificationKey: $verificationKey, expiresAtMillis: $expiresAtMillis)';
   }
 }
 

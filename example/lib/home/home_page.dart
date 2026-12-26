@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_verifyspeed_plugin/flutter_verifyspeed_plugin.dart';
 import 'package:flutter_verifyspeed_plugin_example/backend/backend.dart';
+import 'package:flutter_verifyspeed_plugin_example/extensions/extensions.dart';
 import 'package:flutter_verifyspeed_plugin_example/home/last_verification_card.dart';
 import 'package:flutter_verifyspeed_plugin_example/home/methods_view.dart';
 import 'package:flutter_verifyspeed_plugin_example/settings/keys.dart';
@@ -45,7 +46,25 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<void> _verify(VerifySpeedMethod method) async {
+  void _openAgain(InterruptedSessionPending session) {
+    final method = session.method;
+
+    if (method == null) return;
+
+    _verify(
+      method,
+      interrupted: Verification(
+        deepLink: session.deepLink,
+        verificationKey: session.verificationKey,
+        expiresAt: session.expiresAt,
+      ),
+    );
+  }
+
+  Future<void> _verify(
+    VerifySpeedMethod method, {
+    Verification? interrupted,
+  }) async {
     setState(() => _continuesLastVerification = false);
 
     await Navigator.push(
@@ -55,6 +74,7 @@ class _HomePageState extends State<HomePage> {
           method: method,
           plugin: widget.plugin,
           backend: _backend,
+          interrupted: interrupted,
         ),
       ),
     );
@@ -76,7 +96,11 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.all(16),
       children: [
         if (_continuesLastVerification)
-          LastVerificationCard(plugin: widget.plugin, backend: _backend),
+          LastVerificationCard(
+            plugin: widget.plugin,
+            backend: _backend,
+            onOpenAgain: _openAgain,
+          ),
         if (_keys.areMissing)
           FilledButton(
             onPressed: _openSettings,

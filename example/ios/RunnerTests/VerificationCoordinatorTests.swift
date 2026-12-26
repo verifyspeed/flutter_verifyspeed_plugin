@@ -348,9 +348,28 @@ final class VerificationCoordinatorTests: XCTestCase {
     // MARK: - Check
 
     func testCheckGivesWhatTheSdkFound() {
+        let end = Date(timeIntervalSince1970: 1.5)
         let answers: [(InterruptedSession, SessionMessage)] = [
             (.completed(token: "token", verificationKey: "key"), completed()),
-            (.pending, SessionMessage(state: .pending)),
+            (
+                .pending(
+                    deepLink: "link",
+                    verificationKey: "key",
+                    methodName: "method",
+                    expiresAt: end
+                ),
+                SessionMessage(
+                    state: .pending,
+                    deepLink: "link",
+                    methodName: "method",
+                    verificationKey: "key",
+                    expiresAtMillis: 1500
+                )
+            ),
+            (
+                .pending(deepLink: nil, verificationKey: "key", methodName: nil, expiresAt: end),
+                SessionMessage(state: .pending, verificationKey: "key", expiresAtMillis: 1500)
+            ),
             (.notFound, SessionMessage(state: .notFound)),
         ]
 

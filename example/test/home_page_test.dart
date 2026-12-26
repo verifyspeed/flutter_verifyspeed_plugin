@@ -79,9 +79,9 @@ void main() {
   testWidgets('a verification from before the restart is continued', (
     tester,
   ) async {
-    plugin.sessions = const [
-      InterruptedSessionPending(),
-      InterruptedSessionCompleted(token: 'token', verificationKey: 'key'),
+    plugin.sessions = [
+      pendingSession,
+      const InterruptedSessionCompleted(token: 'token', verificationKey: 'key'),
     ];
     await open(tester);
 
@@ -95,12 +95,103 @@ void main() {
     expect(find.text('Verified: +9647700000000'), findsOneWidget);
   });
 
+  testWidgets('the messenger can be opened again after a restart', (
+    tester,
+  ) async {
+    plugin.sessions = List.filled(9, pendingSession);
+    await open(tester);
+    await tester.tapText('Open WhatsApp again');
+
+    expect(plugin.links, ['whatsapp://again']);
+    expect(backend.created, isEmpty);
+
+    plugin.message.complete('token');
+    await tester.settle();
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(plugin.checkCount, 1);
+    expect(backend.tokens, ['token']);
+    expect(find.text('+9647700000000'), findsOneWidget);
+  });
+
+  testWidgets('the time that is left is shown, also after opening again', (
+    tester,
+  ) async {
+    final session = InterruptedSessionPending(
+      deepLink: 'whatsapp://again',
+      methodName: 'whatsapp-message',
+      verificationKey: 'key',
+      expiresAt: DateTime.now().add(const Duration(minutes: 3, seconds: 9)),
+    );
+    String shown() =>
+        tester.widget<Text>(find.textContaining('Time left: 3:0')).data!;
+
+    plugin.sessions = List.filled(9, session);
+    await open(tester);
+
+    final before = shown();
+
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(shown(), isNot(before));
+
+    await tester.tapText('Open WhatsApp again');
+
+    expect(find.text('Waiting for your last verification'), findsNothing);
+    expect(shown(), isNot(before));
+
+    await tester.tapText('Open WhatsApp again');
+
+    expect(plugin.links, hasLength(2));
+    expect(shown(), isNot(before));
+
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('the time that is left is never negative', (tester) async {
+    plugin.sessions = [
+      InterruptedSessionPending(
+        deepLink: null,
+        methodName: null,
+        verificationKey: 'key',
+        expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
+      ),
+    ];
+    await open(tester);
+
+    expect(find.text('Time left: 0:00'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('without a link there is no button to open the messenger', (
+    tester,
+  ) async {
+    plugin.sessions = [
+      InterruptedSessionPending(
+        deepLink: null,
+        methodName: 'whatsapp-message',
+        verificationKey: 'key',
+        expiresAt: DateTime(2100),
+      ),
+    ];
+    await open(tester);
+
+    expect(find.text('Waiting for your last verification'), findsOneWidget);
+    expect(find.textContaining('again'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('nothing is asked while the user is in another app', (
     tester,
   ) async {
-    plugin.sessions = const [
-      InterruptedSessionPending(),
-      InterruptedSessionCompleted(token: 'token', verificationKey: 'key'),
+    plugin.sessions = [
+      pendingSession,
+      const InterruptedSessionCompleted(token: 'token', verificationKey: 'key'),
     ];
     await open(tester);
     tester.leaveApp();
@@ -118,9 +209,9 @@ void main() {
   testWidgets('nothing is asked before the app is active again', (
     tester,
   ) async {
-    plugin.sessions = const [
-      InterruptedSessionPending(),
-      InterruptedSessionNotFound(),
+    plugin.sessions = [
+      pendingSession,
+      const InterruptedSessionNotFound(),
     ];
     await open(tester);
     tester.binding.handleAppLifecycleStateChanged(.inactive);
@@ -168,7 +259,7 @@ void main() {
   testWidgets('only failures in a row count', (tester) async {
     plugin
       ..failedChecks = {0: .network, 1: .network, 3: .network}
-      ..sessions = List.filled(3, const InterruptedSessionPending());
+      ..sessions = List.filled(3, pendingSession);
     await open(tester);
 
     for (var check = 1; check < 5; check++) {
@@ -216,7 +307,7 @@ void main() {
   testWidgets('a new verification ends the checks for the old one', (
     tester,
   ) async {
-    plugin.sessions = List.filled(9, const InterruptedSessionPending());
+    plugin.sessions = List.filled(9, pendingSession);
     await open(tester);
     await tester.tapText('WhatsApp');
     await tester.pump(const Duration(seconds: 10));

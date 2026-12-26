@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_verifyspeed_plugin/flutter_verifyspeed_plugin.dart';
 import 'package:integration_test/integration_test.dart';
@@ -20,7 +18,7 @@ void main() {
   test('the native SDK is the expected one', () async {
     expect(
       await plugin.nativeSdkVersion(),
-      Platform.isAndroid ? '2.0.0-rc.3' : '2.0.0-rc.2',
+      '2.0.0-rc.3',
     );
   });
 

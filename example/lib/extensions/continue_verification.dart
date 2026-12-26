@@ -11,7 +11,7 @@ extension ContinueVerification on VerifySpeedPlugin {
   /// Returns null if there is nothing to continue, or if [isActive] ends it.
   Future<InterruptedSessionCompleted?> continueVerification({
     required bool Function() isActive,
-    void Function()? onPending,
+    void Function(InterruptedSessionPending session)? onPending,
   }) async {
     var failureCount = 0;
 
@@ -23,10 +23,10 @@ extension ContinueVerification on VerifySpeedPlugin {
               return session;
             case InterruptedSessionNotFound():
               return null;
-            case InterruptedSessionPending():
+            case final InterruptedSessionPending session:
               failureCount = 0;
 
-              if (isActive()) onPending?.call();
+              if (isActive()) onPending?.call(session);
           }
         } on VerifySpeedException catch (error) {
           failureCount++;
