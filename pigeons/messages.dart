@@ -1,5 +1,6 @@
 // Input for Pigeon. After a change, run:
 // dart run pigeon --input pigeons/messages.dart
+// dart format lib/src/messages.g.dart
 // ignore_for_file: public_member_api_docs
 import 'package:pigeon/pigeon.dart';
 

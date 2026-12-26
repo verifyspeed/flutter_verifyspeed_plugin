@@ -26,7 +26,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
-  pigeon: ^31.1.0
+  # One version, because it is part of the generated files.
+  pigeon: 31.1.0
 
 flutter:
   plugin:
