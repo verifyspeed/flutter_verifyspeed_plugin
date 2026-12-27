@@ -5,8 +5,6 @@ allprojects {
     }
 }
 
-file("local-maven.gradle.kts").takeIf { it.exists() }?.let { apply(from = it) }
-
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")
