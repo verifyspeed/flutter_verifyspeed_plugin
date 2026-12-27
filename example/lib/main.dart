@@ -1,77 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_verifyspeed_plugin/flutter_verifyspeed_plugin.dart';
+import 'package:flutter_verifyspeed_plugin_example/backend/backend.dart';
+import 'package:flutter_verifyspeed_plugin_example/home/home_page.dart';
+import 'package:flutter_verifyspeed_plugin_example/settings/keys.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+void main() => runApp(const ExampleApp());
 
-  runApp(const MyApp());
-}
-
-class MyApp extends StatefulWidget {
-  const MyApp({super.key});
-
-  @override
-  State<MyApp> createState() => _MyAppState();
-}
-
-class _MyAppState extends State<MyApp> {
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: LoginPage(),
-    );
-  }
-}
-
-class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+class ExampleApp extends StatelessWidget {
+  const ExampleApp({super.key});
 
   @override
-  State<LoginPage> createState() => LoginPageState();
-}
-
-class LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) async {
-    super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.resumed) {
-      await VerifySpeedPlugin.instance.notifyOnResumed();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Plugin example app'),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            ElevatedButton(
-              onPressed: () async {},
-              child: const Text('Start Verification With Telegram'),
-            ),
-            ElevatedButton(
-              onPressed: () async {},
-              child: const Text('Start Verification With WhatsApp'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'VerifySpeed example',
+    theme: ThemeData(colorSchemeSeed: Colors.green),
+    home: HomePage(
+      keys: Keys.fromEnvironment,
+      plugin: VerifySpeedPlugin.instance,
+      createBackend: (serverKey) => Backend(serverKey: serverKey),
+    ),
+  );
 }
