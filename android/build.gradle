@@ -54,7 +54,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.verifyspeed:verifyspeed-android:2.0.0-rc.3")
+    implementation("com.verifyspeed:verifyspeed-android:2.0.0-rc.4")
 
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.mockito:mockito-core:5.25.0")

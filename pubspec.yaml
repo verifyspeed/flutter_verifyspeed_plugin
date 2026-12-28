@@ -2,7 +2,7 @@ name: flutter_verifyspeed_plugin
 description: >-
   Phone number verification for Flutter apps with VerifySpeed: WhatsApp and
   Telegram messages, and one-time codes by WhatsApp, Telegram or SMS.
-version: 2.0.0-rc.1
+version: 2.0.0-rc.2
 homepage: https://verifyspeed.com
 repository: https://github.com/verifyspeed/flutter_verifyspeed_plugin
 issue_tracker: https://github.com/verifyspeed/flutter_verifyspeed_plugin/issues

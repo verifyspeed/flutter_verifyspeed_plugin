@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name                = 'flutter_verifyspeed_plugin'
-  s.version             = '2.0.0-rc.1'
+  s.version             = '2.0.0-rc.2'
   s.summary             = 'Phone number verification with WhatsApp, Telegram and SMS.'
   s.description         = 'Verify phone numbers in Flutter apps with the VerifySpeed service: messages and OTP codes.'
   s.homepage            = 'https://verifyspeed.com'
