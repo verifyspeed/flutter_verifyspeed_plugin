@@ -14,7 +14,7 @@ Updating from 0.0.x? See the [migration guide](https://github.com/verifyspeed/fl
 
 ```yaml
 dependencies:
-  flutter_verifyspeed_plugin: ^2.0.0-rc.1
+  flutter_verifyspeed_plugin: ^2.0.0-rc.2
 ```
 
 **Android:** nothing else to do.

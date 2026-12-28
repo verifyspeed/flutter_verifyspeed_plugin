@@ -1,3 +1,9 @@
+## 2.0.0-rc.2
+
+- Uses version 2.0.0-rc.4 of the VerifySpeed SDKs for Android and iOS, which work with the current error codes of the VerifySpeed service. Please update from 2.0.0-rc.1: with it, a message verification can end with `verificationFailed` when the user returns before the message has arrived.
+- An expired code gives `verificationNotActive`, and a code that was already accepted gives its token.
+- Too many wrong codes give `verificationFailed`. Create a new verification then.
+
 ## 2.0.0-rc.1
 
 Built on the new VerifySpeed SDKs for Android and iOS. See the [migration guide](https://github.com/verifyspeed/flutter_verifyspeed_plugin/blob/main/MIGRATION.md) for what to change in your app.
